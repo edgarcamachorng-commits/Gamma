@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Camino Interactivo - Protocolo Lunas (Mutua)</title>
+<style>
+  :root{
+    --blue:#0d6efd; --softblue:#42A5F5; --dark:#243447; --muted:#6b7280; --bg:#f4f7fa;
+    --card:#ffffff; --accent:#07a3ff; --danger:#dc3545; --success:#198754;
+  }
+  *{box-sizing:border-box}
+  body{font-family:Inter, "Segoe UI", Roboto, Playfair Display; margin:0; background:var(--bg); color:var(--dark)}
+  header{padding:28px 24px; text-align:center}
+  header h1{margin:0;font-size:20px}
+  header p{margin:6px 0 0;color:var(--muted)}
+  .wrap{display:flex; gap:18px; padding:18px; align-items:flex-start}
+  .panel-left{flex:0 1 66%; min-width:320px}
+  .panel-right{flex:0 1 34%; min-width:300px}
+  /* timeline path */
+  .timeline-wrap{background:linear-gradient(180deg, transparent 0, rgba(13,110,253,0.03) 100%); padding:22px; border-radius:12px; box-shadow:0 3px 18px rgba(10,20,30,0.06)}
+  .timeline{display:flex; gap:18px; align-items:center; padding:12px; overflow:auto}
+  .node{min-width:220px; background:var(--card); border-radius:12px; padding:12px; box-shadow:0 2px 8px rgba(16,24,40,0.06); position:relative; cursor:pointer; transition:transform .12s}
+  .node:hover{transform:translateY(-6px)}
+  .node .num{width:36px;height:36px;border-radius:50%; background:var(--softblue); color:white; display:flex;align-items:center;justify-content:center;font-weight:700;margin-bottom:8px}
+  .node h3{margin:0;font-size:15px}
+  .node p{margin:8px 0 0;color:var(--muted);font-size:13px}
+  .node:after{content:""; position:absolute; height:3px; background:var(--accent); width:36px; right:-54px; top:24px; border-radius:2px}
+  .node:last-child:after{display:none}
+  /* details area */
+  .detail-card{margin-top:18px; background:linear-gradient(180deg,#fff,#fbfeff); border-radius:10px; padding:14px; box-shadow:0 6px 20px rgba(20,30,45,0.06)}
+  .detail-header{display:flex; justify-content:space-between; align-items:center}
+  .detail-title{font-size:16px;margin:0}
+  .locucion{background:#eef9ff;border-left:4px solid var(--blue); padding:10px;border-radius:6px; margin-top:8px; font-style:italic; color:#0b3b66}
+  .accordion{margin-top:12px}
+  .acc-item{background:#fff;border-radius:8px;padding:10px;margin-bottom:8px;border:1px solid rgba(15,23,42,0.04)}
+  .acc-item h4{margin:0; font-size:14px; display:flex; justify-content:space-between; align-items:center; cursor:pointer}
+  .acc-body{margin-top:8px; display:none; color:var(--muted); font-size:14px}
+  .btn{display:inline-block;padding:8px 12px;background:var(--blue);color:#fff;border:none;border-radius:8px;cursor:pointer;margin-right:8px}
+  .btn.secondary{background:#e6f0ff;color:var(--blue); border:1px solid rgba(13,110,253,0.12)}
+  .btn.danger{background:var(--danger);color:#fff}
+  .btn.success{background:var(--success);color:#fff}
+  .decision-row{margin-top:12px}
+  .chips{display:flex; gap:8px; flex-wrap:wrap}
+  .chip{padding:6px 10px; border-radius:999px; background:#f1f5f9; color:var(--muted); font-size:13px}
+  /* right panel */
+  .panel-right .card{background:var(--card); border-radius:10px; padding:12px; margin-bottom:12px; box-shadow:0 2px 10px rgba(12,20,30,0.04)}
+  .small{font-size:13px;color:var(--muted)}
+  .checklist{margin-top:8px}
+  .checklist label{display:flex; gap:8px; align-items:center; padding:6px 0}
+  .note{background:#fff8e6;border-left:4px solid #f59e0b;padding:10px;border-radius:6px;color:#7a4b00;margin-top:10px}
+  /* modal */
+  .modal{position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(3,7,18,0.45); z-index:999}
+  .modal .box{width:min(820px,96%); background:white; border-radius:10px; padding:18px; max-height:90vh; overflow:auto}
+  .footer-actions{display:flex; justify-content:flex-end; gap:8px; margin-top:12px}
+  /* new: checklist block under details */
+  .detail-checklist{margin-top:12px; background:#ffffff; border:1px solid rgba(15,23,42,0.06); border-radius:8px; padding:10px}
+  .progress{font-size:12px; color:var(--muted); margin:6px 0 0}
+  .nav-row{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px}
+  .policy-check{background:#fff3cd;border:1px solid #ffeaa7;padding:12px;border-radius:8px;margin-top:12px}
+  /* Zonas UM table styles */
+  .zones-table {width:100%; border-collapse:collapse; margin:10px 0; font-size:12px}
+  .zones-table th, .zones-table td {padding:8px; text-align:left; border-bottom:1px solid #e5e7eb}
+  .zones-table th {background:#f8fafc; font-weight:600; color:var(--dark)}
+  .zones-table tr:hover {background:#f9fafb}
+  .zone-header {background:#e6f0ff !important; font-weight:700; color:var(--blue) !important}
+  .municipality-col {width:60%}
+  .postal-codes-col {width:40%}
+  @media (max-width:900px){
+    .wrap{flex-direction:column}
+    .panel-left,.panel-right{min-width:unset}
+    .node{min-width:180px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Camino Interactivo — Protocolo Llamadas Servicio Lunas</h1>
+  <p>Versión formativa actualizada 02/02/2026. Basado en Condiciones Generales "Todo Riesgo" — Mutua. Haz clic en un paso para ver detalles, decisiones, locuciones y checklist.</p>
+</header>
+
+<div class="wrap">
+  <div class="panel-left">
+    <div class="timeline-wrap">
+      <div class="timeline" id="timeline"></div>
+      <div class="detail-card" id="detailCard" style="display:none">
+        <div class="detail-header">
+          <div>
+            <h2 class="detail-title" id="detailTitle">Paso</h2>
+            <div class="small" id="detailSubtitle">Subtítulo / breve</div>
+          </div>
+          <div>
+            <button class="btn" id="copySummaryBtn">Copiar resumen</button>
+            <button class="btn secondary" id="printBtn">Imprimir</button>
+          </div>
+        </div>
+
+        <div class="locucion" id="locucionBox" style="display:none"></div>
+
+        <div class="accordion" id="accordion"></div>
+
+        <div class="detail-checklist" id="detailChecklist" style="display:none">
+          <strong>Checklist del paso</strong>
+          <div id="checklistItems" class="checklist"></div>
+          <div class="progress" id="checklistProgress"></div>
+        </div>
+
+        <div class="decision-row" id="decisionRow" style="display:none">
+          <div class="small">Decisiones rápidas:</div>
+          <div class="chips" id="decisionChips"></div>
+        </div>
+
+        <div class="policy-check" id="policyCheck" style="display:none">
+          <strong>Verificación de póliza, ¡ten cuidado con esto! Verifica de nuevo: puede estar en vigor pero no cubrir lunas</strong>
+          <div class="checklist">
+            <label><input type="checkbox" id="policyActive"> La póliza está en vigor</label>
+            <label><input type="checkbox" id="policyCoversGlass"> La póliza cubre lunas</label>
+          </div>
+          <button class="btn success" id="verifyPolicyBtn" style="margin-top:10px">Verificar y continuar</button>
+          <div id="policyMessage" style="margin-top:10px; color:var(--danger); display:none">No se puede continuar. La póliza no cumple con los requisitos.</div>
+        </div>
+
+        <div class="nav-row">
+          <button class="btn" id="openChecklist">Checklist - Apertura de parte</button>
+          <button class="btn secondary" id="openFlow">Ver flujo completo</button>
+          <button class="btn secondary" id="openZones">Zonas Unidad Móvil</button>
+          <button class="btn" id="nextBtn">Siguiente paso</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <aside class="panel-right">
+    <div class="card">
+      <strong>Contacto urgente / datos clave</strong>
+      <div class="small" style="margin-top:8px">
+        Asistencia en España: <strong>91 557 83 22</strong><br/>
+        Desde el extranjero: <strong>+34 915 578 205</strong><br/>
+        Relacionado con siniestros autos, peritos, talleres: <strong>914 187 998</strong><br/>
+        Problemas con póliza: <strong>915 365 415</strong><br/>
+        Solicita grúa: <strong>915 555 555</strong><br/>
+	Cristal Box: <strong>Se da al cliente el número que aparezca al buscar el taller</strong><br/>
+        Derivación especialista carrocero: <strong>5022</strong><br/>
+        Aurgi lunas para enviar fotos (WhatsApp): <strong>679370504</strong><br/>
+        Email de incidencias: <strong>atencion.operaciones@aurgi.com</strong><br/>
+        Emails no concertado: <strong>gestionavisos@mutua.es</strong>, <strong>dtslunas@mutua.es</strong><br/>
+        Correos Unidad Móvil: <strong>atenciontaller.distribucion@ralarsa.com</strong>, <strong>340jc@anjana.es</strong><br/>
+        <strong>Novedad:</strong> Mutua Cristal Box vuelve a ser taller colaborador desde 01/01/2026
+      </div>
+      <div class="note"><strong>Cuestiones importantes:</strong>
+ 	- Estos números no se dan a los clientes (con excepción de Cristal Box, por ahora)<br/>
+        - Glass Talleres ahora es taller NO CONCERTADO (desde 02/02/2026)<br/>
+        - Siempre pedimos fotos a las furgonetas (exceptuando el parabrisas)<br/>
+        - Las citas hechas un viernes deben ser para el lunes a última hora o el martes
+      </div>
+    </div>
+
+    <div class="card">
+      <strong>Daños excluidos:</strong>
+      <div class="small" style="margin-top:8px">
+        1. Daños producidos por la carga transportada.<br/>
+        2. Daños producidos al manipular algún elemento (como el espejo retrovisor).<br/>
+        3. Daños provocados por el asegurado al intentar recuperar algún objeto al interior del vehículo.<br/>
+        4. Arañazos.<br/>
+        5. Deterioros por uso.<br/>
+        6. Supuestos de pérdida total del vehículo.<br/>
+      </div>
+    </div>
+
+    <div class="card">
+      <strong>Herramientas rápidas</strong>
+      <div style="margin-top:8px">
+        <button class="btn secondary" id="showLocutions">Ver locuciones comunes</button>
+        <button class="btn secondary" id="showZones">Zonas Unidad Móvil</button>
+        <button class="btn secondary" id="mutuapediaBtn">Mutuapedia</button>
+        <button class="btn" id="exportPDF">Generar resumen imprimible</button>
+      </div>
+    </div>
+
+<div class="card">
+  <strong>Formación rápida: Gestión de Lunas</strong>
+  <div style="margin-top:8px">
+    <iframe 
+      src="https://gamma.app/embed/ew9oee5q0aidu6b" 
+      style="width: 100%; height: 400px; border: none; border-radius: 8px;" 
+      allow="fullscreen" 
+      title="Gestión de Lunas: Claves para Agentes">
+    </iframe>
+    <div class="small" style="margin-top:8px; color: var(--muted);">
+      Presentación interactiva con claves para la gestión eficiente de siniestros de lunas.
+    </div>
+  </div>
+</div>
+
+    <div class="card">
+      <strong>Checklist: Apertura de parte</strong>
+      <div class="checklist" id="basicChecklist">
+        <label><input type="checkbox" id="c1"> ¿Es el asegurado o tiene autorización?</label>
+        <label><input type="checkbox" id="c2"> Comprobar póliza en vigor (fecha / producto)</label>
+        <label><input type="checkbox" id="c3"> Tomar matrícula, NIF y código postal actual</label>
+        <label><input type="checkbox" id="c4"> Identificar tipo de luna (parabrisas/luneta/etc.)</label>
+        <label><input type="checkbox" id="c5"> Determinar reparación vs sustitución</label>
+        <label><input type="checkbox" id="c6"> Informar al cliente del taller y fecha</label>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<!-- modal: checklist completo / flujo -->
+<div class="modal" id="modal">
+  <div class="box" id="modalBox">
+    <h3 id="modalTitle">Modal</h3>
+    <div id="modalContent" style="margin-top:10px"></div>
+    <div class="footer-actions">
+      <button class="btn secondary" onclick="closeModal()">Cerrar</button>
+      <button class="btn" id="modalCopyBtn">Copiar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- Datos del flujo (ACTUALIZADO 02/02/2026) ---------- */
+const STEPS = [
+  {
+    id: "saludo",
+    title: "Saludo",
+    subtitle: "Locución oficial y presentación",
+    locucion: "Grupo Mutua, servicio especialista en lunas. Buenos días/tardes, le atiende [nombre y apellido]. ¿En qué puedo ayudarle?",
+    acc: [
+      {h:"Regla", b:"Identificarse siempre con nombre. Preguntar nombre del interlocutor. Mantener tono cordial y profesional."},
+      {h:"Objetivo", b:"Rápida toma de motivo para encaminar la llamada."},
+      {h:"Derivaciones", b:"Si no es siniestro lunas: derivar al área correspondiente. Relacionado con siniestros autos, peritos, talleres: *30914187998. Problemas con póliza: *30915365415. Solicitar grúa: 915 555 555."}
+    ],
+    checklist: [
+      "Se presenta con nombre y apellido",
+      "Menciona Grupo Mutua / servicio de lunas",
+      "Pregunta nombre del interlocutor",
+      "Pregunta matrícula para verificar póliza"
+    ],
+    decisions:[],
+    needsPolicyCheck: false
+  },
+
+  {
+    id: "verificacion",
+    title: "Verificación",
+    subtitle: "Confirmar asegurado / autorización y póliza",
+    locucion: "",
+    acc: [
+      {h:"Si llama persona distinta al asegurado", b:"Solicitar nombre y apellidos del asegurado, NIF del asegurado y un tercer dato (matrícula, fecha de nacimiento o dirección). Pedir además nombre, apellidos y DNI del interlocutor y relación con el asegurado. Confirmar autorización verbal del asegurado."},
+      {h:"Si mediador", b:"Solicitar nombre, código de mediador/colectivo, CIF o clave DGS, nombre y NIF del asegurado y matrícula."},
+      {h:"Comprobación póliza", b:"Ver si la póliza está EN VIGOR. Productos TERCEROS y ESENCIAL pueden no incluir lunas. Si no hay cobertura, explicar y derivar al departamento de pólizas (915 365 415)."},
+      {h:"La importancia de verificar", b:"La verificación inmediata permite que el agente sepa si puede continuar con la llamada o no. Cierre 'Sin cobertura de lunas' si no aplica."}
+    ],
+    checklist: [
+      "Identifica si es asegurado o tercero autorizado",
+      "Recoge NIF + tercer dato (matrícula/fecha nac./dirección)",
+      "Anota datos del interlocutor y relación",
+      "Verifica póliza en vigor y cobertura",
+    ],
+    decisions:[
+      {k:"póliza_vigente", t:"Póliza en vigor", next:"lugar"},
+      {k:"póliza_no", t:"Póliza NO vigente", next:"póliza_no"}
+    ],
+    needsPolicyCheck: true
+  },
+
+  {
+    id:"póliza_no",
+    title:"Póliza no vigente",
+    subtitle:"Derivación / explicación",
+    locucion:"",
+    acc:[
+      {h:"Qué decir", b:"Explicar claramente por qué no se puede seguir con la llamada: problemas con póliza. Ofrecer derivación al número de estado de póliza (915 365 415) o al departamento correspondiente. No continuar con apertura de parte."},
+      {h:"Tipificación", b:"Cierre como 'LLAMADA BASURA – Sin cobertura de lunas'."}
+    ],
+    checklist: [
+      "Explica el motivo para no seguir con la llamada: problemas con póliza",
+      "Ofrece derivación correcta (915 365 415)",
+      "No abre parte",
+      "Tipifica correctamente la llamada"
+    ],
+    decisions:[],
+    needsPolicyCheck: false
+  },
+
+  {
+    id: "lugar",
+    title: "Lugar",
+    subtitle: "Código postal y verificación de Unidad Móvil",
+    locucion:"",
+    acc:[
+      {h:"Solicitar", b:"Pedir código postal actual del asegurado para buscar taller y verificar posibilidad de unidad móvil. Si no lo sabe, pedir localidad y calle aproximada."},
+      {h:"Verificación Unidad Móvil", b:"Para ofrecer Unidad Móvil se debe verificar: 1) Código postal en zona de influencia 2) Parabrisas SIN ADAS 3) Ubicación adecuada (garaje, parcela privada, espacio cubierto) 4) SÍ puede tener sensor de lluvia."},
+      {h:"Herramientas de verificación", b:"Usar Eurocode o GT VinQuery para verificar ADAS. No comprometer horarios específicos desde Call Center."},
+      {h:"Si está en otra localidad distinta a la de la póliza", b:"Usar el código postal de ubicación actual para asignar taller; en el parte quedará reflejado el CP de la póliza."}
+    ],
+    checklist: [
+      "Recoge código postal actual o localidad y calle",
+      "Verifica posibilidad de Unidad Móvil (CP en zona)",
+      "Confirma parabrisas SIN ADAS si aplica Unidad Móvil",
+      "Verifica ubicación adecuada (garaje/parcela/espacio cubierto)"
+    ],
+    decisions:[
+      {k:"zona_inf", t:"Dentro zona influencia (Madrid y algunas zonas de España)", next:"unidad_movil"},
+      {k:"zona_no", t:"Fuera zona influencia", next:"taller_concertados"}
+    ],
+    needsPolicyCheck: false
+  },
+
+  {
+    id:"unidad_movil",
+    title:"Unidad Móvil",
+    subtitle:"Verificación y aplicabilidad",
+    locucion:"\"Le tengo una excelente noticia. Para su código postal tenemos disponible nuestro servicio de Unidad Móvil, que va directamente a su domicilio o lugar de trabajo. Es la opción más cómoda que ofrecemos.\"",
+    acc:[
+      {h:"Requisitos obligatorios", b:"1) Código postal en zona de influencia UM 2) Parabrisas SIN sistemas ADAS 3) Ubicación adecuada (garaje, parcela privada, espacio cubierto) 4) No comprometer horarios específicos 5) SÍ puede tener sensor de lluvia."},
+      {h:"Ventajas a destacar", b:"Ahorra tiempo (sin desplazamientos), máxima comodidad, misma garantía que taller físico, servicio personalizado, puede continuar con sus actividades."},
+      {h:"Argumentario de cierre", b:"\"¿Qué le parece si agendamos la cita con la Unidad Móvil? Es la opción más práctica y la que nuestros clientes prefieren cuando descubren sus ventajas. Solo necesito confirmar que dispone de un espacio adecuado como garaje, parcela o zona privada donde podamos trabajar con seguridad.\""},
+      {h:"Restricciones", b:"No se realizan cambios de luna parabrisas con servicio de Unidad Móvil en: Opel Zafira (cristal panorámico), C8 / Phedra/ 807 / Ulissee / (Citroën, Peugeot, Fiat, Lancia), Citroën C4 Grand Picasso, Ford S-Max."}
+    ],
+    checklist: [
+      "Verifica CP en zona UM (tabla zonas)",
+      "Confirma parabrisas SIN ADAS",
+      "Recuerda que sí puede tener sensor de lluvia",
+      "Valida ubicación adecuada del cliente",
+      "No compromete horarios específicos",
+      "Destaca ventajas de comodidad",
+    ],
+    decisions:[
+      {k:"derivar_um", t:"Aplica Unidad Móvil", next:"tipo_luna"},
+      {k:"no_um", t:"Cliente no quiere UM o no le aplica UM", next:"taller_prioridad"}
+    ],
+    needsPolicyCheck: false
+  },
+
+  {
+    id:"taller_prioridad",
+    title:"Jerarquía talleres (zona influencia)",
+    subtitle:"Aurgi/MT/UM → Ralarsa/Glassdrive → Concertado → No concertado",
+    locucion:"",
+    acc: [
+      {h:"Talleres Aurgi/MotorTown/Unidad Móvil", b:"Talleres propios: máxima prioridad. Agente gestiona todo y agenda cita con fecha cerrada. Reparación 24-48h si material disponible (excepto Unidad Móvil)."},
+      {h:"Ralarsa/Glassdrive", b:"Talleres concertados: derivar la llamada; ellos gestionan la cita pero el agente abre parte si procede."},
+      {h:"Taller concertado local", b:"Siempre comprobar si el taller que indica el cliente es realmente concertado en la herramienta. IMPORTANTE: Glass Talleres es NO CONCERTADO desde 02/02/2026. <strong>Si decide ir a un concertado;</strong><br/>derivar al equipo especialista siguiendo los siguientes criterios: <strong>1. Que el coche no esté en el taller y; 2. En caso de no estar en taller, pero tener una cita, que dicha cita no sea en menos de 5 días.</strong><br/>"},
+      {h:"Taller no concertado", b:"Informar al cliente del proceso largo y pedir confirmación; si acepta, abrir parte y explicar pasos. INCLUYE Glass Talleres desde 02/02/2026."},
+      {h:"Mutua Cristal Box", b:"Novedad: vuelve a ser taller colaborador desde 01/01/2026."},
+      {h:"Condición especial", b:"Si asegurado con daños en carrocería quiere ir a carrocero o servicio oficial: comprobar si existe parte de carrocería ya abierto. Si no existe, derivar a parte. Si existe, comprobar si es concertado o no y proceder según corresponda."}
+    ],
+    checklist: [
+      "Ofrece Aurgi/MotorTown/Unidad Móvil como 1ª opción (si procede)",
+      "Intentar derivar a Ralarsa/Glassdrive como 2ª opción",
+      "Verificar si el taller mencionado es concertado (recordar: Glass Talleres NO concertado)",
+      "Derivar al equipo especialista SOLO si el cliente insiste en taller concertado",
+      "Informa claramente del proceso en talleres no concertados (incluye Glass Talleres)"
+    ],
+    decisions:[
+      {k:"acepta_aurgi", t:"Ir a Aurgi/MT", next:"tipo_luna"},
+      {k:"acepta_ralarsa", t:"Derivar a Ralarsa/Glassdrive", next:"tipo_luna"},
+      {k:"quiere_no_concertado", t:"Desea taller no concertado", next:"no_concertado_info"}
+    ],
+    needsPolicyCheck: false
+  },
+
+  {
+    id:"taller_concertados",
+    title:"Zona fuera de influencia",
+    subtitle:"Empezar por Ralarsa/Glassdrive/Glasstalleres",
+    locucion:"",
+    acc:[
+      {h:"Proceso", b:"Ofrecer Ralarsa/Glassdrive según proximidad. IMPORTANTE: Glass Talleres es NO CONCERTADO desde 02/02/2026. Si cliente rehúsa, explicar diferencias con talleres no concertados."},
+      {h:"Mutua Cristal Box", b:"Recordar: vuelve a ser taller colaborador desde 01/01/2026."}
+    ],
+    checklist: [
+      "Ofrece concertados por proximidad",
+      "Explica diferencias si rehúsa concertados",
+      "Recordar: Glass Talleres NO concertado desde 02/02/2026"
+    ],
+    decisions:[
+      {k:"acepta_concertado", t:"Aceptar concertado", next:"tipo_luna"},
+      {k:"no", t:"No acepta", next:"no_concertado_info"}
+    ],
+    needsPolicyCheck: false
+  },
+
+  {
+    id:"no_concertado_info",
+    title:"Taller NO CONCERTADO - Información",
+    subtitle:"Pasos y riesgos (incluye Glass Talleres desde 02/02/2026)",
+    locucion:"",
+    acc:[
+      {h:"Novedad importante", b:"Desde 02/02/2026, Glass Talleres pasa a ser taller NO CONCERTADO. Mismo tratamiento que Carglass."},
+      {h:"Explicación al cliente", b:"Ir a taller no concertado implica: 1) Apertura de parte en esta llamada; 2) Solicitud de presupuesto al taller; 3) Solicitud de perito a Mutua (gestionavisos@mutua.es); 4) Envío del presupuesto e info del taller a gestionavisos@mutua.es; 5) Peritación y autorización; 6) Reparación; 7) El asegurado debe abonar la factura y solicitar reembolso a dtslunas@mutua.es con factura y justificante de pago. Pueden existir diferencias entre lo pagado y lo reembolsado."},
+      {h:"Talleres afectados", b:"Carglass (desde 21/04/2025) y Glass Talleres (desde 02/02/2026)."},
+      {h:"Oferta", b:"Si cliente insiste en no concertado, ofrecer cupón 50€ aplicable solo en Aurgi/MotorTown como incentivo (si procede)."},
+      {h:"Intentos de cierre", b:"Intentar convencer al cliente de optar por taller concertado destacando: demoras, impacto económico, proceso engorroso."}
+    ],
+    checklist: [
+      "Informa que Glass Talleres es NO CONCERTADO desde 02/02/2026",
+      "Explica los 7 pasos del no concertado",
+      "Informa de adelanto de pago y posibles diferencias",
+      "Ofrece cupón 50€ como incentivo para taller concertado",
+      "Confirma aceptación del cliente"
+    ],
+    decisions:[
+      {k:"aceptar_no_concert", t:"Sigue con no concertado (abrir parte)", next:"abrir_parte_no_concertado"},
+      {k:"cambiar_a_concertado", t:"Volver a opciones concertadas", next:"taller_prioridad"}
+    ],
+    needsPolicyCheck: false
+  },
+
+  {
+    id:"tipo_luna",
+    title:"Tipo de luna",
+    subtitle:"Identificar pieza y acción (reparación / sustitución)",
+    locucion:"",
+    acc:[
+      {h:"Parabrisas", b:"Si el daño es mayor que una moneda de 2€ o está en el campo de visión del conductor => SUSTITUCIÓN. Confirmar ADAS (si sistema de asistencia corrige dirección o carril)."},
+      {h:"Reparación parabrisas", b:"Si impacto < moneda de 2€ y fuera del campo de visión => REPARACIÓN. Informar que quedará marca residual. El cristal debe tener un impacto con rotura; por ralladura o picotazo no se repara."},
+      {h:"Luneta / Descendentes / Fijos / Costado", b:"Identificar exacto: lado conductor/copiloto, si sube/baja, si está en puerta de maletero (luneta)."},
+      {h:"Importante", b:"Las reparaciones NO cuentan como parte. La sustitución sí cuenta como parte. Para furgonetas siempre pedimos foto a excepción del PARABRISAS."}
+    ],
+    checklist: [
+      "Identifica pieza y ubicación exacta",
+      "Determina reparación vs sustitución correctamente",
+      "Confirma ADAS / sensor de lluvia cuando aplique",
+      "Para furgonetas: pedir foto (excepto parabrisas)"
+    ],
+    decisions:[
+      {k:"reparacion", t:"Reparación (menor)", next:"gestionar_reparacion"},
+      {k:"sustitucion", t:"Sustitución (mayor)", next:"gestionar_sustitucion"}
+    ],
+    needsPolicyCheck: false
+  },
+
+  {
+    id:"gestionar_reparacion",
+    title:"Gestión: Reparación",
+    subtitle:"Buscar hueco y confirmar",
+    locucion:"",
+    acc:[
+      {h:"TPV / Planificador", b:"Buscar hueco más próximo en planificador. Si taller Aurgi/MT se agenda desde la llamada."},
+      {h:"Nota", b:"Las reparaciones NO cuentan como parte. La sustitución sí puede contar como parte."},
+      {h:"Citas viernes", b:"Las citas que se realizan los viernes se deben dar citas para el lunes a última hora o el martes."}
+    ],
+    checklist: [
+      "Consulta hueco en planificador",
+      "Agenda cita (si Aurgi/MT, desde la llamada)",
+      "Informa que reparación no cuenta como parte",
+      "Si es viernes: cita para lunes tarde o martes"
+    ],
+    decisions:[
+      {k:"cerrar_cita", t:"Agendar y confirmar", next:"confirmacion"}
+    ],
+    needsPolicyCheck: false
+  },
+
+  {
+    id:"gestionar_sustitucion",
+    title:"Gestión: Sustitución",
+    subtitle:"Pedido de material y cita",
+    locucion:"",
+    acc:[
+      {h:"Encargo material", b:"Encargar el cristal a Ralarsa (excepciones: Autocristal/Sekurit/Marca). Confirmar plazo de entrega del material en TPV antes de agendar."},
+      {h:"ADAS y Sensor de Lluvia", b:"Si ADAS presente, incluir calibrado en pedido y tiempo de trabajo. También incluir el sensor de lluvia. Preguntar: '¿Tiene su coche funcionalidades del tipo control del cambio involuntario de carril, detección de señales?'"},
+      {h:"Sensor de lluvia", b:"Confirmar: '¿Sus limpiaparabrisas se activan automáticamente cuando empieza a llover, sin que usted los encienda manualmente?'"},
+      {h:"Correo al taller", b:"EN EL ASUNTO: Matrícula – Día de la cita – Nº pedido – Cristal a Cambiar. Adjuntar nº pedido al taller."},
+      {h:"Unidad Móvil", b:"Para UM: hacer pedido en taller 340 TPV y asociar zona correcta (341/342/343/344/345/346)"},
+      {h:"Cambio de 2 cristales", b:"Es obligatorio llevar el día de la cita denuncia."}
+    ],
+    checklist: [
+      "Encarga material y confirma plazo",
+      "Incluye calibrado ADAS y sensor de lluvia si procede",
+      "Envía correo al taller con asunto correcto",
+      "Para UM: asocia zona correcta en TPV",
+      "Si 2 cristales: informar de necesidad de denuncia"
+    ],
+    decisions:[
+      {k:"confirmar_sust", t:"Confirmar cita", next:"confirmacion"}
+    ],
+    needsPolicyCheck: false
+  },
+
+  {
+    id:"abrir_parte_no_concertado",
+    title:"Apertura del parte (No concertado)",
+    subtitle:"Paso a paso que debe seguir el asegurado",
+    locucion:"",
+    acc:[
+      {h:"Pasos", b:"1) Apertura de parte en esta llamada. 2) Solicitar presupuesto al taller. 3) Solicitar perito a Mutua (gestionavisos@mutua.es). 4) Envío de presupuesto a gestionavisos@mutua.es. 5) Peritación, autorización, reparación. 6) Pago adelantado por asegurado. 7) Solicitar reembolso a dtslunas@mutua.es con factura y justificante."},
+      {h:"Consecuencias", b:"El cliente puede tener que adelantar el pago y asumir posibles diferencias entre lo facturado y lo reembolsado por Mutua."},
+      {h:"Tipificación", b:"Para Carglass: 'CARGLASS – DERIVACIÓN'. Para Glass Talleres: mismo tratamiento."},
+      {h:"Correos importantes", b:"Documentación y denuncias: documentación@mutua.es. Facturas: dtslunas@mutua.es"}
+    ],
+    checklist: [
+      "Abre parte en la llamada",
+      "Solicita presupuesto y perito según procedimiento",
+      "Explica reembolso y documentación",
+      "Informa correos: gestionavisos@mutua.es, dtslunas@mutua.es",
+      "Tipifica correctamente la llamada"
+    ],
+    decisions:[
+      {k:"finalizar_parte", t:"Parte abierto (confirmar datos)", next:"confirmacion"}
+    ],
+    needsPolicyCheck: false
+  },
+
+  {
+    id:"confirmacion",
+    title:"Confirmación",
+    subtitle:"Repetir al cliente todos los datos",
+    locucion:"",
+    acc:[
+      {h:"Datos a confirmar", b:"Fecha, hora, taller, tipo de trabajo (reparación/sustitución), qué documentación traer (DNI, matrícula...)."},
+      {h:"Unidad Móvil: recalcar", b:"Para UM: confirmar que técnico contactará 24h antes, verificar espacio adecuado, no comprometer horarios específicos."},
+      {h:"Documentación", b:"En caso de robo: denuncia a Guardia Civil/Policía y copia para Mutua. En MUTUA no tenemos ningún seguro que cubra los objetos robados."},
+      {h:"Tesla y Overplan", b:"Para coches Tesla: deben tener 300 km de autonomía, venir actualizado y traer la tarjeta del coche. En centros con recurso OVERPLAN: informar que el vehículo se deja a primera hora y el mecánico avisa hora de recogida."}
+    ],
+    checklist: [
+      "Repite fecha, hora, taller y tipo de trabajo",
+      "Para UM: confirma contacto 24h antes y espacio adecuado",
+      "Indica documentación que debe llevar",
+      "Para Tesla/Overplan: informa condiciones especiales"
+    ],
+    decisions:[
+      {k:"cierre_ok", t:"Cierre y registro", next:"cierre"}
+    ],
+    needsPolicyCheck: false
+  },
+
+  {
+    id:"cierre",
+    title:"Cierre",
+    subtitle:"Despedida y registro",
+    locucion:"Gracias por llamar. Le confirmo la cita en [fecha/hora]. ¿Necesita algo más? Buen día/tarde.",
+    acc:[
+      {h:"Registro", b:"Anotar en el sistema la llamada, taller, fecha y cualquier observación. Generar cupón si se ofreció."},
+      {h:"Tipificación", b:"Para Unidad Móvil: tipificar como 'ACEPTADA – Unidad Móvil'. Para Aurgi/MT: 'ACEPTADA'. Según caso: 'RALARSA – DERIVACIÓN', 'OTRO TALLER CONCERTADO – DERIVACIÓN', 'LLAMADA BASURA – Sin cobertura de lunas', etc."},
+      {h:"Salesforce", b:"Utilizar Salesforce para documentar y generar el caso, comunicar al taller la información del servicio de manera estructurada."},
+      {h:"Envío confirmación", b:"Enviar cita al cliente a su correo y al taller correspondiente."}
+    ],
+    checklist: [
+      "Registra la gestión en el sistema",
+      "Genera cupón si se ofreció",
+      "Tipifica correctamente según tipo de cierre",
+      "Utiliza Salesforce para documentación",
+      "Envía confirmación al cliente y taller",
+      "Despedida cordial y profesional"
+    ],
+    decisions:[],
+    needsPolicyCheck: false
+  }
+];
+
+/* ---------- utilidades ---------- */
+const timelineEl = document.getElementById('timeline');
+const detailCard = document.getElementById('detailCard');
+const detailTitle = document.getElementById('detailTitle');
+const detailSubtitle = document.getElementById('detailSubtitle');
+const accordion = document.getElementById('accordion');
+const locucionBox = document.getElementById('locucionBox');
+const decisionRow = document.getElementById('decisionRow');
+const decisionChips = document.getElementById('decisionChips');
+const detailChecklist = document.getElementById('detailChecklist');
+const checklistItemsEl = document.getElementById('checklistItems');
+const checklistProgressEl = document.getElementById('checklistProgress');
+const nextBtn = document.getElementById('nextBtn');
+const policyCheck = document.getElementById('policyCheck');
+const verifyPolicyBtn = document.getElementById('verifyPolicyBtn');
+const policyMessage = document.getElementById('policyMessage');
+let currentStepId = '';
+
+function clearChildren(el){ while(el.firstChild) el.removeChild(el.firstChild); }
+function keyFor(stepId, idx){ return `lunas_chk_${stepId}_${idx}`; }
+function getStepIndex(id){ return STEPS.findIndex(s=>s.id===id); }
+
+/* ---------- render timeline ---------- */
+STEPS.forEach((s, idx)=>{
+  const node = document.createElement('div');
+  node.className = 'node';
+  node.setAttribute('data-id', s.id);
+  node.innerHTML = `<div class="num">${idx+1}</div><h3>${s.title}</h3><p>${s.subtitle}</p>`;
+  node.addEventListener('click', ()=> showDetail(s.id));
+  timelineEl.appendChild(node);
+});
+
+/* ---------- detail rendering (con checklist) ---------- */
+function showDetail(id){
+  const step = STEPS.find(x=>x.id===id);
+  if(!step) return;
+  
+  currentStepId = id;
+  detailCard.style.display='block';
+  detailTitle.textContent = step.title;
+  detailSubtitle.textContent = step.subtitle || '';
+
+  // Mostrar/ocultar verificación de póliza según sea necesario
+  if (step.needsPolicyCheck) {
+    policyCheck.style.display = 'block';
+    // Resetear checkboxes y mensaje
+    document.getElementById('policyActive').checked = false;
+    document.getElementById('policyCoversGlass').checked = false;
+    policyMessage.style.display = 'none';
+  } else {
+    policyCheck.style.display = 'none';
+  }
+
+  // locución
+  if(step.locucion && step.locucion.trim().length){
+    locucionBox.style.display='block';
+    locucionBox.innerHTML = `${step.locucion}
+      <div style="margin-top:8px"><button class="btn" onclick="copyText('${escapeForCopy(step.locucion)}')">Copiar locución</button></div>`;
+  } else {
+    locucionBox.style.display='none';
+    locucionBox.textContent = '';
+  }
+
+  // acordeón
+  clearChildren(accordion);
+  step.acc.forEach((a)=>{
+    const item = document.createElement('div'); item.className='acc-item';
+    const h = document.createElement('h4'); h.innerHTML = `<span>${a.h}</span><span style="color:var(--muted);font-size:13px">Ver</span>`;
+    const body = document.createElement('div'); body.className='acc-body'; body.innerHTML = a.b.replaceAll('\n','<br/>');
+    h.addEventListener('click', ()=> { body.style.display = body.style.display === 'block' ? 'none' : 'block'; });
+    item.appendChild(h); item.appendChild(body); accordion.appendChild(item);
+  });
+
+  // checklist del paso
+  renderChecklist(step);
+
+  // decisiones
+  clearChildren(decisionChips);
+  if(step.decisions && step.decisions.length){
+    decisionRow.style.display='block';
+    step.decisions.forEach(d=>{
+      const btn = document.createElement('button'); btn.className='chip btn secondary'; btn.textContent = d.t;
+      btn.addEventListener('click', ()=> jumpTo(d.next));
+      decisionChips.appendChild(btn);
+    });
+  } else {
+    decisionRow.style.display='none';
+  }
+
+  // botón siguiente (avanza al siguiente en orden, sin tocar los chips)
+  nextBtn.onclick = ()=>{
+    const idx = getStepIndex(step.id);
+    const next = STEPS[idx+1];
+    if(next) jumpTo(next.id);
+  };
+
+  // resaltar nodo
+  const node = document.querySelector(`.node[data-id='${id}']`);
+  if(node){
+    node.scrollIntoView({behavior:'smooth', inline:'center'});
+    node.style.transition='transform .12s'; node.style.transform='scale(1.03)';
+    setTimeout(()=> node.style.transform='scale(1)',220);
+  }
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function renderChecklist(step){
+  if(!step.checklist || !step.checklist.length){
+    detailChecklist.style.display='none';
+    return;
+  }
+  detailChecklist.style.display='block';
+  clearChildren(checklistItemsEl);
+
+  step.checklist.forEach((txt, idx)=>{
+    const id = keyFor(step.id, idx);
+    const checked = sessionStorage.getItem(id) === 'true';
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = checked;
+    input.addEventListener('change', ()=> {
+      sessionStorage.setItem(id, String(input.checked));
+      updateChecklistProgress(step);
+    });
+    label.appendChild(input);
+    label.appendChild(document.createTextNode(' ' + txt));
+    checklistItemsEl.appendChild(label);
+  });
+
+  updateChecklistProgress(step);
+}
+
+function updateChecklistProgress(step){
+  const total = step.checklist.length;
+  const done = step.checklist.filter((_, idx)=> sessionStorage.getItem(keyFor(step.id, idx)) === 'true').length;
+  checklistProgressEl.textContent = `Progreso: ${done}/${total} ítems completados`;
+}
+
+/* ---------- verificación de póliza ---------- */
+verifyPolicyBtn.addEventListener('click', () => {
+  const isPolicyActive = document.getElementById('policyActive').checked;
+  const isPolicyCoversGlass = document.getElementById('policyCoversGlass').checked;
+
+  if (isPolicyActive && isPolicyCoversGlass) {
+    // Si la póliza está en vigor → ir directamente al paso 4 "Lugar"
+    policyMessage.style.display = 'none';
+    jumpTo("lugar");
+  } else {
+    // Si no está en vigor → ir al paso 3 "Póliza no vigente"
+    policyMessage.style.display = 'block';
+    policyMessage.textContent = "La póliza no cumple con los requisitos. Redirigiendo a 'Póliza no vigente'.";
+    setTimeout(() => {
+      jumpTo("póliza_no");
+    }, 1200); // pequeño retraso para mostrar el mensaje antes de saltar
+  }
+});
+
+
+/* ---------- navegación ---------- */
+function escapeForCopy(s){
+  return s.replace(/'/g,"\\'").replace(/"/g,'\\"').replace(/\n/g,'\\n');
+}
+
+function jumpTo(stepId){
+  showDetail(stepId);
+}
+
+/* ---------- Zonas Unidad Móvil (ACTUALIZADO con datos del Buscador) ---------- */
+function showZonesModal() {
+  const zonesContent = `
+    <div style="max-height:70vh; overflow-y:auto">
+      <table class="zones-table">
+        <tr class="zone-header">
+          <td colspan="2"><strong>Zona 341 – Rivas – Arganda – Días de Servicio: Lunes y Martes</strong></td>
+        </tr>
+        <tr>
+          <th class="municipality-col">Municipio / Localidad</th>
+          <th class="postal-codes-col">Códigos Postales</th>
+        </tr>
+        <tr><td>Arganda del Rey (incl. La Poveda)</td><td>28500</td></tr>
+        <tr><td>Rivas – Casco Antiguo</td><td>28521</td></tr>
+        <tr><td>Rivas – Rivas Futura / H2O / Industrial</td><td>28522</td></tr>
+        <tr><td>Rivas – Covibar / Centro / Este</td><td>28523</td></tr>
+        <tr><td>Rivas – Barrio de La Luna / Oeste</td><td>28524</td></tr>
+        <tr><td>Rivas – Áreas especiales / logística</td><td>28529</td></tr>
+        <tr><td>Velilla de San Antonio</td><td>28891</td></tr>
+        <tr><td>Loeches</td><td>28890</td></tr>
+        <tr><td>Mejorada del Campo</td><td>28840</td></tr>
+        <tr><td>Morata de Tajuña</td><td>28530</td></tr>
+        <tr><td>Perales de Tajuña</td><td>28540</td></tr>
+        <tr><td>Tielmes</td><td>28550</td></tr>
+        <tr><td>San Martín de la Vega</td><td>28330</td></tr>
+        <tr><td>Nuevo Baztán</td><td>28514</td></tr>
+        <tr><td>Campo Real</td><td>28510</td></tr>
+        <tr><td>Villarejo de Salvanés</td><td>28590</td></tr>
+
+        <tr class="zone-header">
+          <td colspan="2"><strong>Zona 342 – Valdemoro – Fuenlabrada – Días de Servicio: Jueves</strong></td>
+        </tr>
+        <tr>
+          <th class="municipality-col">Municipio / Localidad</th>
+          <th class="postal-codes-col">Códigos Postales</th>
+        </tr>
+        <tr><td>Pinto</td><td>28320</td></tr>
+        <tr><td>Valdemoro</td><td>28340, 28341, 28342, 28343</td></tr>
+        <tr><td>Ciempozuelos</td><td>28350</td></tr>
+        <tr><td>San Martín de la Vega</td><td>28330</td></tr>
+        <tr><td>Fuenlabrada</td><td>28940, 28941, 28942, 28943, 28944, 28945, 28946, 28947</td></tr>
+        <tr><td>Parla</td><td>28980, 28981, 28982, 28983, 28984</td></tr>
+        <tr><td>Casarrubuelos</td><td>28977</td></tr>
+        <tr><td>Torrejón de Velasco</td><td>28990</td></tr>
+
+        <tr class="zone-header">
+          <td colspan="2"><strong>Zona 343 – Aranjuez – Colmenar de Oreja – Días de Servicio: Viernes</strong></td>
+        </tr>
+        <tr>
+          <th class="municipality-col">Municipio / Localidad</th>
+          <th class="postal-codes-col">Códigos Postales</th>
+        </tr>
+        <tr><td>Aranjuez</td><td>28300</td></tr>
+        <tr><td>Villaconejos</td><td>28360</td></tr>
+        <tr><td>Chinchón</td><td>28370</td></tr>
+        <tr><td>Colmenar de Oreja</td><td>28380</td></tr>
+        <tr><td>Yepes</td><td>45313</td></tr>
+        <tr><td>Ciruelos</td><td>45314</td></tr>
+        <tr><td>Ontígola</td><td>45340</td></tr>
+        <tr><td>Ocaña</td><td>45300</td></tr>
+
+        <tr class="zone-header">
+          <td colspan="2"><strong>Zona 344 – Illescas – La Sagra – Días de Servicio: Miércoles y Viernes</strong></td>
+        </tr>
+        <tr>
+          <th class="municipality-col">Municipio / Localidad</th>
+          <th class="postal-codes-col">Códigos Postales</th>
+        </tr>
+        <tr><td>Illescas</td><td>45200</td></tr>
+        <tr><td>Seseña</td><td>45223, 45224</td></tr>
+        <tr><td>Yuncos</td><td>45210</td></tr>
+        <tr><td>Carranque</td><td>45211</td></tr>
+        <tr><td>Ugena</td><td>45217</td></tr>
+        <tr><td>Yeles</td><td>45220</td></tr>
+        <tr><td>Esquivias</td><td>45221</td></tr>
+        <tr><td>Numancia de la Sagra</td><td>45230</td></tr>
+        <tr><td>Villaseca de la Sagra</td><td>45260</td></tr>
+        <tr><td>Olías del Rey</td><td>45280</td></tr>
+        <tr><td>Casarrubuelos</td><td>28977</td></tr>
+        <tr><td>Torrejón de Velasco</td><td>28990</td></tr>
+
+        <tr class="zone-header">
+          <td colspan="2"><strong>Zona 345 – Colmenar Viejo – Sierra Norte – Días de Servicio: Miércoles y Viernes</strong></td>
+        </tr>
+        <tr>
+          <th class="municipality-col">Municipio / Localidad</th>
+          <th class="postal-codes-col">Códigos Postales</th>
+        </tr>
+        <tr><td>Colmenar Viejo</td><td>28770</td></tr>
+        <tr><td>Tres Cantos</td><td>28760</td></tr>
+        <tr><td>Soto del Real</td><td>28791</td></tr>
+        <tr><td>Hoyo de Manzanares</td><td>28240</td></tr>
+        <tr><td>Moralzarzal</td><td>28411, 28412</td></tr>
+        <tr><td>Galapagar</td><td>28260</td></tr>
+        <tr><td>San Agustín del Guadalix</td><td>28750</td></tr>
+        <tr><td>El Molar</td><td>28710</td></tr>
+        <tr><td>Pedrezuela</td><td>28723</td></tr>
+      </table>
+      
+      <div class="note" style="margin-top:15px">
+        <strong>Notas importantes:</strong><br/>
+        • Estos códigos postales están actualizados según la base de datos del Buscador de Unidad Móvil<br/>
+        • Los días de servicio se basan en el calendario de Enero-Marzo 2026<br/>
+        • Restricciones: No se realizan cambios de luna parabrisas con servicio de Unidad Móvil en: Opel Zafira (cristal panorámico), C8 / Phedra/ 807 / Ulissee / (Citroën, Peugeot, Fiat, Lancia), Citroën C4 Grand Picasso, Ford S-Max.<br/>
+        • Para verificar cobertura exacta, utilizar el <a href="#" onclick="window.open('Buscador Unidad Móvil.html', '_blank'); return false;">Buscador de Unidad Móvil</a>
+      </div>
+    </div>
+  `;
+  
+  openModal('Zonas Unidad Móvil - Códigos Postales y Días de Servicio', zonesContent);
+}
+
+/* ---------- botones secundarios y modales ---------- */
+const modal = document.getElementById('modal');
+const modalTitle = document.getElementById('modalTitle');
+const modalContent = document.getElementById('modalContent');
+
+function openModal(title, html){
+  modalTitle.textContent = title;
+  modalContent.innerHTML = html;
+  modal.style.display='flex';
+}
+function closeModal(){ modal.style.display='none'; }
+
+// Agregar event listeners para los nuevos botones
+document.getElementById('openZones').addEventListener('click', showZonesModal);
+document.getElementById('showZones').addEventListener('click', showZonesModal);
+document.getElementById('mutuapediaBtn').addEventListener('click', ()=> {
+window.open('https://docs.google.com/document/d/1LXs57vJXmD6f10tbD6xK4X1y4QC7EtoOqPlEL-H8CQE/edit?tab=t.0', '_blank');
+});
+
+document.getElementById('openChecklist').addEventListener('click', ()=>{
+  openModal('Checklist completo - Apertura de parte', `
+    <ol>
+      <li>Confirmar asegurado o autorización por escrito/telefónica.</li>
+      <li>Tomar datos: nombre, NIF, matrícula, código postal actual, teléfono.</li>
+      <li>Comprobar póliza y cobertura (producto y fecha).</li>
+      <li>Identificar tipo de luna y gravedad (reparación/sustitución, ADAS).</li>
+      <li>Verificar si Glass Talleres es mencionado (NO CONCERTADO desde 02/02/2026).</li>
+      <li>Si concertado: agendar cita (Aurgi/MT gestionar completa).</li>
+      <li>Si no concertado: explicar pasos (presupuesto, perito, reembolso) y enviar emails a gestionavisos@mutua.es y dtslunas@mutua.es cuando proceda.</li>
+      <li>Registrar el parte con todas las observaciones y enviar confirmación al cliente.</li>
+    </ol>
+    <p class="small">Recordar: plazo para comunicar siniestro 7 días. En caso de robo pedir denuncia. Glass Talleres es NO CONCERTADO desde 02/02/2026.</p>
+  `);
+});
+document.getElementById('openFlow').addEventListener('click', ()=> {
+  let html = '<h4>Flujo resumido (Actualizado 02/02/2026)</h4><ol>';
+  STEPS.forEach(s=> html += `<li><strong>${s.title}</strong> — ${s.subtitle}</li>`);
+  html += '</ol><div class="note"><strong>Novedades:</strong><br/>• Glass Talleres: NO CONCERTADO desde 02/02/2026<br/>• Mutua Cristal Box: vuelve a ser colaborador desde 01/01/2026</div>';
+  openModal('Flujo completo (resumen)', html);
+});
+
+document.getElementById('copySummaryBtn').addEventListener('click', ()=>{
+  const stepTitle = document.getElementById('detailTitle').textContent;
+  const stepSubtitle = document.getElementById('detailSubtitle').textContent;
+  const accBodies = Array.from(document.querySelectorAll('.acc-body')).map(b=> b.innerText).filter(Boolean).join('\n\n');
+  const checks = Array.from(document.querySelectorAll('#checklistItems label')).map(l=> {
+    const cb = l.querySelector('input[type=checkbox]');
+    return `${cb.checked ? '[x]' : '[ ]'} ${l.innerText.trim()}`;
+  }).join('\n');
+  const t = `${stepTitle}\n${stepSubtitle}\n\n${accBodies}\n\nChecklist:\n${checks}`;
+  copyText(t);
+  alert('Resumen + checklist copiados al portapapeles.');
+});
+
+document.getElementById('printBtn').addEventListener('click', ()=> window.print());
+
+document.getElementById('showLocutions').addEventListener('click', ()=> {
+  let html = '<h4>Locuciones comunes (Actualizado 02/02/2026)</h4><ul>';
+  html += `<li><strong>Saludo:</strong> ${STEPS.find(s=>s.id==='saludo').locucion}</li>`;
+  html += `<li><strong>Verificación póliza:</strong> "¿Puede indicarme si es usted el tomador de la póliza?"</li>`;
+  html += `<li><strong>Unidad Móvil:</strong> ${STEPS.find(s=>s.id==='unidad_movil').locucion}</li>`;
+  html += `<li><strong>No concertado (incluye Glass Talleres):</strong> "Queremos recordarle que acudir a un taller no concertado supone..."</li>`;
+  html += `<li><strong>Cierre:</strong> ${STEPS.find(s=>s.id==='cierre').locucion}</li>`;
+  html += '</ul><div class="note">Recordar: Glass Talleres es NO CONCERTADO desde 02/02/2026</div>';
+  openModal('Locuciones rápidas', html);
+});
+
+document.getElementById('exportPDF').addEventListener('click', ()=> {
+  let content = '<h2>Resumen Protocolo Lunas (Actualizado 02/02/2026)</h2>';
+  content += '<div class="note"><strong>Novedades importantes:</strong><br/>• Glass Talleres: NO CONCERTADO desde 02/02/2026<br/>• Mutua Cristal Box: vuelve a ser taller colaborador desde 01/01/2026</div>';
+  STEPS.forEach(s=>{
+    content += `<h3>${s.title}</h3><p>${s.subtitle}</p><ul>`;
+    s.acc.forEach(a=> content+=`<li><strong>${a.h}:</strong> ${a.b}</li>`);
+    if(s.checklist?.length){
+      content += `</ul><p><em>Checklist:</em></p><ul>`;
+      s.checklist.forEach(ci => content += `<li>${ci}</li>`);
+    }
+    content += '</ul>';
+  });
+  openModal('Resumen imprimible', content);
+});
+
+document.getElementById('modalCopyBtn').addEventListener('click', ()=>{
+  copyText(document.getElementById('modalContent').innerText);
+  alert('Contenido del modal copiado.');
+});
+
+function copyText(text){
+  navigator.clipboard?.writeText(text).catch(()=> {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); alert('Copiado (fallback)'); }catch(e){ alert('No se pudo copiar automáticamente.'); }
+    ta.remove();
+  });
+}
+
+document.getElementById('modal').addEventListener('click', (ev)=>{
+  if(ev.target === modal) closeModal();
+});
+
+/* ---------- inicial ---------- */
+showDetail('saludo');
+
+/* ---------- scroll lateral suave ---------- */
+timelineEl.addEventListener('wheel', (e)=> { if(Math.abs(e.deltaX) < 1) timelineEl.scrollLeft += e.deltaY; });
+</script>
+</body>
+</html>
